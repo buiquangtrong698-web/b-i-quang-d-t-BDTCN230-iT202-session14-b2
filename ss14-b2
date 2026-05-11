@@ -1,0 +1,46 @@
+USE RikkeiClinicDB;
+
+DELIMITER //
+
+CREATE PROCEDURE TransferBed(IN p_patient_id INT, IN p_new_bed_id INT)
+BEGIN
+	-- Thao tác 1: Giải phóng giường cũ
+	UPDATE Beds SET patient_id = NULL WHERE patient_id = p_patient_id;
+
+	-- Thao tác 2: Gán giường mới
+	UPDATE Beds SET patient_id = p_patient_id WHERE bed_id = p_new_bed_id;
+END //
+
+DELIMITER ;
+-- Phần A: Phân tích
+-- Giải thích ngắn gọn (1-2 dòng): Việc để một bệnh nhân lơ lửng không có giường như trên đang vi phạm tính chất nào trong 4 nguyên lý ACID?
+/*
+	Việc để một bệnh nhân lơ lửng không có giường đã vi phậm tính nguyên tử trong transaction vì tính nguyên tử: "tất cả hoặc không gì cả" mà trong chương trình trên chỉ thực
+    hiện một phần 
+*/
+-- Phần B: Sửa chữa mã nguồn
+-- Viết lệnh DROP để xóa thủ tục TransferBed cũ
+DROP PROCEDURE TransferBed;
+-- Viết lệnh CREATE tạo lại thủ tục TransferBed mới. Cấu trúc mã phải bổ sung các lệnh START TRANSACTION, COMMIT và cơ chế bắt lỗi kết hợp ROLLBACK để đảm bảo: Nếu quá trình thực thi bị lỗi, toàn bộ thay đổi phải được hoàn nguyên về trạng thái ban đầu
+DELIMITER //
+
+CREATE PROCEDURE TransferBed(IN p_patient_id INT, IN p_new_bed_id INT)
+BEGIN
+	DECLARE EXIT HANDLER FOR SQLEXCEPTION
+    BEGIN
+        ROLLBACK;
+        SELECT 'Lỗi ngắt kết nối' AS message;
+    END;
+	START TRANSACTION;
+    -- Thao tác 1: Giải phóng giường cũ
+	UPDATE Beds SET patient_id = NULL WHERE patient_id = p_patient_id;
+    -- Thao tác 2: Gán giường mới
+	UPDATE Beds SET patient_id = p_patient_id WHERE bed_id = p_new_bed_id;
+    COMMIT;
+END //
+
+DELIMITER ;
+-- gọi 
+CALL TransferBed(1, 201);
+-- kiểm tra dữ liệu 
+SELECT * FROM Beds;
